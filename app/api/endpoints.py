@@ -7,9 +7,10 @@ from sqlalchemy.orm import Session
 from app.db.database import get_db
 from app.db.models import Transaction
 from app.schemas.transaction import TransactionResponse
-from app.services.categorizer import categorize_by_rules
+from app.services.processor import TransactionProcessor
 
 router = APIRouter()
+
 
 @router.post("/upload-expenses", response_model=List[TransactionResponse])
 async def upload_expenses(
@@ -35,16 +36,25 @@ async def upload_expenses(
             detail="CSV файл повинен містити колонки 'raw_text' та 'amount'"
         )
 
+    # 1. Збираємо список усіх унікальних назв мерчантів/текстів з CSV
+    raw_texts = df["raw_text"].dropna().astype(str).str.strip().tolist()
+
+    # 2. Отримуємо категорії через 3-рівневий пайплайн (Regex -> Redis -> LLM Batch)
+    category_mapping = await TransactionProcessor.process_merchants(raw_texts)
+
     created_transactions = []
+    
+    # 3. Створюємо об'єкти транзакцій для БД
     for _, row in df.iterrows():
         raw_text = str(row["raw_text"]).strip()
         try:
             amount = float(row["amount"])
         except ValueError:
-            continue  # Пропускаємо коректніші рядки з помилковими сумами
+            continue  # Пропускаємо рядки з помилковими сумами
 
-        category = categorize_by_rules(raw_text)
-        is_cat = category != "Uncategorized"
+        # Беремо вже готову категорію зі словника
+        category = category_mapping.get(raw_text, "Інше")
+        is_cat = category not in ["Інше", "Uncategorized"]
 
         db_item = Transaction(
             raw_text=raw_text,
@@ -60,6 +70,7 @@ async def upload_expenses(
         db.refresh(item)
 
     return created_transactions
+
 
 @router.get("/expenses", response_model=List[TransactionResponse])
 def get_expenses(db: Session = Depends(get_db)):
