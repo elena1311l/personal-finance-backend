@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from sqlalchemy import func
+from app.services.forecaster import ForecasterService
 
 from app.db.database import get_db
 from app.db.models import Transaction
@@ -8,6 +9,14 @@ from app.schemas.analytics import AnalyticsSummaryResponse  # Імпортуєм
 
 router = APIRouter(prefix="/analytics", tags=["Analytics"])
 
+from app.services.forecaster import ForecasterService
+
+@router.get("/forecast")
+def get_expense_forecast(db: Session = Depends(get_db)):
+    """
+    Повертає прогноз витрат на наступний місяць (Phase 3).
+    """
+    return ForecasterService.predict_next_month(db)
 
 @router.get("/summary", response_model=AnalyticsSummaryResponse)
 def get_spending_summary(db: Session = Depends(get_db)):
@@ -45,3 +54,10 @@ def get_spending_summary(db: Session = Depends(get_db)):
         "total_expenses": round(float(total_amount), 2),
         "categories": categories_breakdown
     }
+
+@router.get("/forecast")
+def get_expense_forecast(db: Session = Depends(get_db)):
+    """
+    Повертає прогноз витрат на наступний місяць (Phase 3).
+    """
+    return ForecasterService.predict_next_month(db)

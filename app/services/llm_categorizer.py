@@ -4,7 +4,7 @@ from openai import AsyncOpenAI
 from app.schemas.llm import BatchCategorizationResponse, CategorizedItem
 
 # Беремо API ключ з змінних оточення
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
+OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "dummy-key-for-testing")
 
 client = AsyncOpenAI(api_key=OPENAI_API_KEY)
 
